@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { getKSTDate, getMonthDays, getStartDayOfMonth, formatDateString, formatMonth, isFuture } from '../lib/date'
 import Header from '../components/layout/Header'
+import BottomSheet from '../components/layout/BottomSheet'
 import Spinner from '../components/ui/Spinner'
 
 export default function ShareDetail() {
@@ -14,6 +15,7 @@ export default function ShareDetail() {
   const [logs, setLogs] = useState({})
   const [loading, setLoading] = useState(true)
   const [denied, setDenied] = useState(false)
+  const [selected, setSelected] = useState(null)
 
   useEffect(() => {
     supabase
@@ -39,7 +41,7 @@ export default function ShareDetail() {
     const to = formatDateString(days[days.length - 1])
     supabase
       .from('devotion_logs')
-      .select('log_date, bible_done, bible_range')
+      .select('log_date, bible_done, bible_range, prayer_done, prayer_minutes, prayer_memo')
       .eq('user_id', userId)
       .gte('log_date', from)
       .lte('log_date', to)
@@ -104,25 +106,65 @@ export default function ShareDetail() {
               const ds = formatDateString(day)
               const log = logs[ds]
               const future = isFuture(day) && ds !== todayStr
+              const done = log ? (log.bible_done ? 1 : 0) + (log.prayer_done ? 1 : 0) : 0
 
               return (
-                <div
+                <button
                   key={ds}
-                  className={`aspect-square rounded-lg flex flex-col items-center justify-center text-xs
+                  disabled={future || !log}
+                  onClick={() => log && setSelected({ date: ds, log })}
+                  className={`aspect-square rounded-lg flex flex-col items-center justify-center text-xs transition-colors min-h-[44px]
                     ${future ? 'text-slate-300' :
-                      log?.bible_done ? 'bg-success/15 text-success font-semibold' :
+                      done === 2 ? 'bg-success/15 text-success font-semibold' :
+                      done === 1 ? 'bg-warning/15 text-warning font-semibold' :
+                      log ? 'bg-slate-100 text-slate-500' :
                       'text-slate-500'}`}
                 >
                   <span>{day.getDate()}</span>
-                  {log?.bible_done && <div className="w-1.5 h-1.5 rounded-full bg-success mt-0.5" />}
-                </div>
+                  <div className="flex gap-0.5">
+                    {done >= 1 && <div className={`w-1.5 h-1.5 rounded-full ${done === 2 ? 'bg-success' : 'bg-warning'}`} />}
+                    {done === 2 && <div className="w-1.5 h-1.5 rounded-full bg-success" />}
+                  </div>
+                </button>
               )
             })}
           </div>
         )}
-
-        <p className="text-[10px] text-slate-400 mt-4 text-center">성경 읽기 현황만 공개됩니다. 기도 기록은 비공개입니다.</p>
       </div>
+
+      <BottomSheet
+        open={!!selected}
+        onClose={() => setSelected(null)}
+        title={selected?.date}
+      >
+        {selected && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className={`text-lg ${selected.log?.bible_done ? 'text-success' : 'text-slate-300'}`}>
+                {selected.log?.bible_done ? '✓' : '✗'}
+              </span>
+              <span className="text-sm text-slate-700">성경 읽기</span>
+              {selected.log?.bible_range && (
+                <span className="text-xs text-slate-500 ml-auto">{selected.log.bible_range}</span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className={`text-lg ${selected.log?.prayer_done ? 'text-success' : 'text-slate-300'}`}>
+                {selected.log?.prayer_done ? '✓' : '✗'}
+              </span>
+              <span className="text-sm text-slate-700">기도하기</span>
+              {selected.log?.prayer_minutes && (
+                <span className="text-xs text-slate-500 ml-auto">{selected.log.prayer_minutes}분</span>
+              )}
+            </div>
+            {selected.log?.prayer_memo && (
+              <div className="bg-slate-50 rounded-lg p-3 text-sm text-slate-600">
+                {selected.log.prayer_memo}
+              </div>
+            )}
+          </div>
+        )}
+      </BottomSheet>
     </div>
   )
 }
