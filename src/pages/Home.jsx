@@ -29,8 +29,8 @@ export default function Home() {
           .from('curriculum')
           .select('*')
           .eq('is_off', false)
-          .lte('scheduled_date', today)
-          .order('scheduled_date', { ascending: false })
+          .gte('scheduled_date', today)
+          .order('scheduled_date', { ascending: true })
           .limit(1),
         supabase
           .from('devotion_logs')
